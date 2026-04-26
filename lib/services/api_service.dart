@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   // Cambia esta URL por la de tu servidor
-  static const String baseUrl = 'http://10.0.2.2:8000/api';
+  static const String baseUrl = 'https://asistencia.fundaciondavidbrandt.org/api';
 
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -76,14 +78,30 @@ class ApiService {
     throw Exception('Error al obtener marcaje');
   }
 
+  static Future<String> _buildUserAgent() async {
+    final deviceInfo = DeviceInfoPlugin();
+    try {
+      if (Platform.isAndroid) {
+        final info = await deviceInfo.androidInfo;
+        return 'MarcajeApp/1.0 Mobile Android (${info.manufacturer} ${info.model}; Android ${info.version.release})';
+      } else if (Platform.isIOS) {
+        final info = await deviceInfo.iosInfo;
+        return 'MarcajeApp/1.0 Mobile iPhone (${info.name}; iOS ${info.systemVersion})';
+      }
+    } catch (_) {}
+    return 'MarcajeApp/1.0 Mobile';
+  }
+
   static Future<Map<String, dynamic>> marcar(String tipo) async {
     final token = await getToken();
+    final userAgent = await _buildUserAgent();
     final res = await http.post(
       Uri.parse('$baseUrl/marcaje/marcar'),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
         'Accept': 'application/json',
+        'User-Agent': userAgent,
       },
       body: jsonEncode({'tipo': tipo}),
     );
